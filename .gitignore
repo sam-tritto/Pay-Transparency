@@ -11,3 +11,4 @@ wheels/
 
 # Data & Cache
 data/cache/
+.DS_Store
