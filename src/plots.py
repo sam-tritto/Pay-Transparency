@@ -97,7 +97,6 @@ def plot_event_study(beta_estimates, title="Dynamic Causal Impact (Bayesian Even
     # Plot vertical line at event_time = -1 (reference period)
     # Traditionally, event_time = -1 is the reference period and is normalized to 0.
     ax.axvline(-1, color="#e6e9ed", linestyle="-", linewidth=2, zorder=0)
-    ax.text(-0.8, ax.get_ylim()[0] + (ax.get_ylim()[1] - ax.get_ylim()[0]) * 0.85, "Legislation Effective", color="#434a54", fontsize=9, style="italic")
     
     # Plot 94% HDI (outer range)
     ax.fill_between(
@@ -138,6 +137,63 @@ def plot_event_study(beta_estimates, title="Dynamic Causal Impact (Bayesian Even
     # Set x ticks to be integers
     ax.set_xticks(beta_estimates["event_time"].unique())
     
+    # Plot text label using get_xaxis_transform to specify x in data coordinates and y in axes fraction
+    # This prevents the text from modifying the y-axis auto-scaling limits.
+    ax.text(-0.8, 0.85, "Legislation Effective", transform=ax.get_xaxis_transform(), color="#434a54", fontsize=9, style="italic")
+    
     ax.legend(loc="upper left", frameon=True, facecolor="white", edgecolor="#e6e9ed")
     plt.tight_layout()
     return fig
+
+
+def plot_synthetic_control(scm_results, outcome_col="avg_wkly_wage", title="Synthetic Control Method (SCM): California vs. Synthetic California"):
+    """
+    Plots the Synthetic Control actual vs. synthetic trajectories and the gap (actual - synthetic).
+    """
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 8.5), sharex=True)
+
+    times = scm_results["actual_raw"].index
+    actual = scm_results["actual_raw"].values
+    synthetic = scm_results["synthetic_raw"].values
+    gap = actual - synthetic
+
+    # Colors
+    color_actual = "#10b981"  # Emerald Green
+    color_synthetic = "#1e293b"  # Slate Blue
+    color_gap = "#3b82f6"  # Royal Blue
+
+    # Upper panel: Actual vs. Synthetic
+    ax1.plot(times, actual, color=color_actual, linewidth=3, label="Actual California")
+    ax1.plot(times, synthetic, color=color_synthetic, linestyle="--", linewidth=2.5, label="Synthetic California")
+    
+    # Treatment line
+    ax1.axvline(x=scm_results["treatment_start_time"], color="#ef4444", linestyle=":", linewidth=2)
+    ax1.text(scm_results["treatment_start_time"] + 0.05, ax1.get_ylim()[0] + (ax1.get_ylim()[1] - ax1.get_ylim()[0]) * 0.1, "CA Law Effective", color="#ef4444", fontsize=10, fontweight="semibold")
+
+    ax1.set_title(title, pad=15, fontweight="semibold")
+    ax1.set_ylabel(outcome_col.replace("_", " ").title(), labelpad=10)
+    ax1.legend(loc="upper left", frameon=True, facecolor="white", edgecolor="#e6e9ed")
+
+    # Lower panel: Gap
+    ax2.plot(times, gap, color=color_gap, linewidth=2.5, label="Causal Gap (Actual - Synthetic)")
+    ax2.axhline(y=0, color="#656d78", linestyle="--", linewidth=1.2)
+    
+    # Treatment line in gap plot
+    ax2.axvline(x=scm_results["treatment_start_time"], color="#ef4444", linestyle=":", linewidth=2)
+
+    ax2.set_xlabel("Year / Quarter", labelpad=10)
+    ax2.set_ylabel("Wage Difference (Dollars)", labelpad=10)
+    ax2.legend(loc="upper left", frameon=True, facecolor="white", edgecolor="#e6e9ed")
+
+    # Format ticks
+    ticks = np.arange(int(times.min()), int(times.max()) + 1.5, 0.5)
+    tick_labels = [f"{int(t)}" if t.is_integer() else f"{int(t)} Q3" for t in ticks]
+    ax2.set_xticks(ticks)
+    ax2.set_xticklabels(tick_labels)
+
+    plt.tight_layout()
+    return fig
+

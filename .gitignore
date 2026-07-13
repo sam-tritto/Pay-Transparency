@@ -12,3 +12,4 @@ wheels/
 # Data & Cache
 data/cache/
 .DS_Store
+data/create_notebook.py

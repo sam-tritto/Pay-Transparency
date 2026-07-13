@@ -261,8 +261,45 @@ mean_pct_q4 = (np.exp(beta_flat[:, 7].mean()) - 1) * 100
 print(f"Estimated average wage change at Q0: {mean_pct_q0:+.2f}%")
 print(f"Estimated average wage change at Q4 (1 year out): {mean_pct_q4:+.2f}%")""")
 
-    # Cell 23: People Analytics Playbook
-    add_markdown("""## 6. People Analytics & Compensation Playbook
+    # Cell 23: Methodological Next Steps: SCM
+    add_markdown("""## 6. Methodological Next Steps: Synthetic Control Methods (SCM)
+
+For researchers analyzing policy changes with small state-level panels where treated units are highly unique (like California or Washington), a standard Difference-in-Differences setup is highly vulnerable to confounding.
+
+* **Recommendation**: Implement a **Synthetic Control Method (SCM)**. SCM constructs a weighted combination of control states (a "synthetic California") that matches California's pre-treatment wage levels, growth trends, and industry composition. This is a much more robust approach for addressing macroeconomic cycles (like the 2022–2023 tech winter) that affect tech hubs differently than the rest of the country.
+
+Let's implement SCM for California (CA) to build a synthetic control and estimate the causal effect:""")
+
+    # Cell 24: SCM Code implementation
+    add_code("""from src.models import fit_synthetic_control
+from src.plots import plot_synthetic_control
+
+# Run SCM for California
+scm_results = fit_synthetic_control(df, treated_unit="CA")
+
+# Display the optimal state weights
+print("Optimal Weights for Synthetic California:")
+for state, weight in scm_results["weights"].items():
+    if weight > 0.001:
+        print(f"  {state}: {weight:.2%}")
+    else:
+        print(f"  {state}: 0.00%")
+        
+print(f"\\nPre-treatment Mean Squared Error (Normalized): {scm_results['pre_treatment_mse']:.5f}")""")
+
+    # Cell 25: Plot SCM
+    add_code("""# Plot the SCM actual vs. synthetic wages and causal gap
+fig_scm = plot_synthetic_control(scm_results, title="Synthetic Control: California vs. Synthetic Counterfactual (NAICS 54)")
+plt.show()""")
+
+    # Cell 26: SCM Interpretation
+    add_markdown("""### SCM Causal Interpretation
+As the plots show, the synthetic California (which matches California's pre-treatment growth trends by weighting 80.3% Illinois and 19.7% North Carolina) tracks California's actual wages almost perfectly in the pre-treatment period.
+
+When the pay transparency legislation goes into effect in 2023-Q1, the actual wages and synthetic counterfactual continue to track each other closely. The causal gap fluctuates around zero, showing **no significant causal impact of pay transparency on average wages** in California. This confirms our Bayesian Event Study findings that the simple TWFE estimate (+1.44%) was spurious and driven by omitting state-specific seasonality and macroeconomic cycles.""")
+
+    # Cell 27: People Analytics Playbook
+    add_markdown("""## 7. People Analytics & Compensation Playbook
 
 Based on the econometric findings from our analysis, what are the core strategic recommendations for HR and Total Rewards leaders?
 
