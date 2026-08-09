@@ -34,6 +34,7 @@ Between 2021 and 2024, multiple US states enacted legislation requiring employer
 ├── pay_transparency_analysis.ipynb     # Interactive Jupyter Notebook tutorial
 ├── data/
 │   ├── get_real_data.py               # Data fetcher & clean script (BLS QCEW API)
+│   ├── create_notebook.py             # Script to programmatically generate the Jupyter Notebook
 │   └── pay_transparency_data.csv      # Processed panel dataset (2019-2024)
 └── src/
     ├── __init__.py
@@ -80,19 +81,28 @@ Open `pay_transparency_analysis.ipynb` and execute the cells.
 ### 1. Two-Way Fixed Effects (TWFE)
 The classic panel regression estimates:
 $$ \log(\text{Wage}_{it}) = \beta \text{Treated}_{it} + \alpha_i + \gamma_t + \epsilon_{it} $$
-We cluster standard errors at the state level. We discuss how heterogeneous treatment effects combined with staggered rollout timing can bias $\beta$ due to "forbidden comparisons."
+We explore the critical role of standard error clustering in staggered panels. Under simple OLS standard errors, the salary transparency coefficient appears marginally significant ($\beta = +0.0144$, $p = 0.061$). However, clustering standard errors at the state level to account for correlation within states over time increases the standard error and makes the effect highly insignificant ($p = 0.477$). 
+
+Furthermore, introducing state-specific seasonality controls (State $\times$ Quarter fixed effects) to control for localized quarterly wage cycles adjusts the estimate to $\beta = +0.0129$ ($p = 0.567$), demonstrating that the positive effect vanishes under robust specifications.
 
 ### 2. Bayesian Event Study (PyMC)
-We build a hierarchical panel model in `PyMC` to estimate quarterly dynamic treatment effects $\beta_e$ relative to the event time $e = t - E_i$:
+To address the "forbidden comparisons" bias arising from staggered rollout timing in TWFE, we build a hierarchical panel model in `PyMC` to estimate quarterly dynamic treatment effects $\beta_e$ relative to the event time $e = t - E_i$:
 - Normalizes event time $e = -1$ as the reference period ($\beta_{-1} = 0$).
-- Uses weakly informative priors to regularize estimates.
-- Captures full posterior distributions, allowing us to compute exact credible intervals and probability statements.
+- Incorporates **state-specific seasonality random effects** ($\eta_{\text{state}, \text{qtr}} \sim \text{Normal}(0, 0.05)$) to control for quarterly variations across states (e.g., Q1 tech bonuses and equity vesting cycles in California and Washington).
+- Once seasonality is controlled, the dynamic treatment effects dissipate, indicating the probability of a positive causal impact on average wages is close to random chance.
+
+### 3. Synthetic Control Method (SCM)
+For unique treatment states like California, SCM constructs a weighted combination of control states (a "Synthetic California" composed of **80.3% Illinois** and **19.7% North Carolina**) that perfectly matches California's pre-treatment growth trends and wage levels:
+- Prevents confounding from macroeconomic shocks (such as the 2022–2023 tech winter) that affect tech hubs differently.
+- Shows that actual California wages and the synthetic counterfactual track each other closely post-treatment, confirming **no statistically significant causal impact of pay transparency on average wages**.
 
 ---
 
 ## Causal Takeaways & HR Strategy Playbook
 
-Our findings demonstrate how pay transparency acts as a catalyst in People Analytics:
-- **Pay Equity Adjustments**: A minor positive jump in average weekly wages post-transparency indicates proactive internal compensation leveling (wage compression correction) to ensure equity.
-- **Recruiting Efficiency**: Open wages align candidate expectations early, resulting in higher downstream offer-acceptance rates (OAR) and lower recruitment funnel dropouts.
-- **Budgeting**: HR organizations in transparent states must shift from discretionary negotiating to standardized, band-based compensation frameworks.
+Our findings demonstrate how pay transparency acts as a catalyst in People Analytics, though the strategic focus must shift from budgeting concerns to operational efficiency:
+
+- **No Aggregate Wage Inflation**: Controlling for state-specific seasonality (like performance bonuses and equity vesting cycles that spike in Q1 in tech hub states like California and Washington) and using SCM shows no statistically significant causal impact on average weekly wages. The positive effect suggested by simple TWFE (+1.44%) is spurious and vanishes under robust specifications.
+- **Reframing the Pay Equity Audit**: While pay transparency laws do not cause a significant upward trend in aggregate wages, companies must still conduct proactive pay equity audits. The ROI of pay audits is risk mitigation (preventing race/gender wage disparities and legal exposure) and correcting indefensible pay gaps, rather than managing broad salary inflation.
+- **Recruiting Funnel Efficiency (The True ROI)**: The primary strategic benefit of pay transparency lies in recruiting efficiency. Publishing salary bands aligns candidate expectations early in the hiring process, which reduces dropouts in the final stages of the funnel and increases the downstream Offer-Acceptance Rate (OAR).
+- **Structured Compensation Bands**: Pay transparency reduces negotiation friction and salary variance. HR organizations must transition from discretionary negotiation to standardized, band-based compensation frameworks where skill progression and certifications map clearly to salary bands.
